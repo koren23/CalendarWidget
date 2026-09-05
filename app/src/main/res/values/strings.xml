@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Upcoming Tasks</string>
+    <string name="widget_title">Upcoming Tasks</string>
+    <string name="grant_permission">Grant Calendar Permission</string>
+    <string name="permission_explainer">This app reads your device calendar (synced from Google Calendar) to show upcoming events in the widget. Tap below to allow access.</string>
+    <string name="permission_granted">Permission granted! Now add the widget to your home screen: long-press home screen → Widgets → Upcoming Tasks.</string>
+    <string name="request_battery_optimization">Allow background refresh (disable battery optimization)</string>
+    <string name="battery_optimization_granted">Background refresh allowed</string>
+    <string name="widget_theme_label">Widget Theme</string>
+</resources>
