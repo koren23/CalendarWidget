@@ -9,6 +9,7 @@ import android.widget.RemoteViewsService
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 class CalendarWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
@@ -286,6 +287,17 @@ class CalendarRemoteViewsFactory(private val context: Context) :
 
                 val dateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
                 val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
+                // All-day events are stored as UTC-midnight-aligned timestamps
+                // representing a "floating" calendar date -- they must be read
+                // back in UTC, not the local timezone, or the date can roll
+                // over by a day (e.g. an event ending at UTC midnight reads as
+                // the next day in any timezone ahead of UTC).
+                val allDayDateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val utcCalendar = { millis: Long ->
+                    Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = millis }
+                }
 
                 while (it.moveToNext()) {
                     val calendarId = if (calendarIdIdx >= 0) it.getLong(calendarIdIdx) else -1L
@@ -321,13 +333,15 @@ class CalendarRemoteViewsFactory(private val context: Context) :
                     val dateLabel = when {
                         isAllDay && isMultiDay -> {
                             // END is exclusive, so the last actual day is end - 1ms.
-                            val lastDayCal = Calendar.getInstance().apply { timeInMillis = end - 1 }
-                            "${dateFormat.format(eventCal.time)} - ${dateFormat.format(lastDayCal.time)}"
+                            val lastDay = allDayDateFormat.format(utcCalendar(end - 1).time)
+                            // Stacked on two lines (rather than a single wide
+                            // "a - b" line) so the task name keeps its room.
+                            "${allDayDateFormat.format(utcCalendar(begin).time)}\n$lastDay"
                         }
-                        isAllDay -> dateFormat.format(eventCal.time)
+                        isAllDay -> allDayDateFormat.format(utcCalendar(begin).time)
                         isMultiDay ->
                             "${dateFormat.format(eventCal.time)}, ${timeFormat.format(eventCal.time)}" +
-                                " - ${dateFormat.format(endCal.time)}, ${timeFormat.format(endCal.time)}"
+                                "\n${dateFormat.format(endCal.time)}, ${timeFormat.format(endCal.time)}"
                         else -> "${dateFormat.format(eventCal.time)}, ${timeFormat.format(eventCal.time)}"
                     }
 
