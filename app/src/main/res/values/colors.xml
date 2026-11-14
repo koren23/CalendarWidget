@@ -1,0 +1,7 @@
+<resources>
+    <color name="widget_background">#1E1E1E</color>
+    <color name="widget_header_bg">#2A2A2A</color>
+    <color name="task_text">#FFFFFF</color>
+    <color name="date_text">#4CAF50</color>
+    <color name="divider">#3A3A3A</color>
+</resources>
