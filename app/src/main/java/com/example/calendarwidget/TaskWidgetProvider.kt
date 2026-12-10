@@ -68,6 +68,21 @@ class TaskWidgetProvider : AppWidgetProvider() {
             views.setRemoteAdapter(R.id.widget_list_view, intent)
             views.setEmptyView(R.id.widget_list_view, android.R.id.empty)
 
+            // Tapping the header opens the app.
+            val openApp = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            views.setOnClickPendingIntent(
+                R.id.widget_title,
+                android.app.PendingIntent.getActivity(
+                    context,
+                    1,
+                    openApp,
+                    android.app.PendingIntent.FLAG_IMMUTABLE or
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            )
+
             // Each row supplies its own "fill-in" intent (with the event's day
             // as data) in CalendarRemoteViewsFactory.getViewAt(); this template
             // is what actually launches it when a row is tapped.

@@ -2,12 +2,12 @@ package com.example.calendarwidget
 
 import android.content.Context
 import android.content.Intent
-import android.database.Cursor
 import android.provider.CalendarContract
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 class CalendarWidgetService : RemoteViewsService() {
@@ -66,145 +66,22 @@ class CalendarRemoteViewsFactory(private val context: Context) :
     override fun hasStableIds(): Boolean = true
 
     private fun loadUpcomingEvents(): MutableList<TaskItem> {
-        val result = mutableListOf<TaskItem>()
-
-        // Requires READ_CALENDAR permission; if not granted, return an empty list
-        // (the widget's empty view will explain what to do via the app).
-        if (context.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)
-            != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            return result
-        }
-
-        val skipCalendarIds = findCalendarIdsToSkip()
-
-        val now = Calendar.getInstance()
-        val startMillis = now.timeInMillis
+        val startMillis = System.currentTimeMillis()
         val endCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, daysAhead) }
-        val endMillis = endCal.timeInMillis
 
-        val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
-        android.content.ContentUris.appendId(uriBuilder, startMillis)
-        android.content.ContentUris.appendId(uriBuilder, endMillis)
-        val uri = uriBuilder.build()
+        val dateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
+        val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
 
-        val projection = arrayOf(
-            CalendarContract.Instances.TITLE,
-            CalendarContract.Instances.BEGIN,
-            CalendarContract.Instances.ALL_DAY,
-            CalendarContract.Instances.CALENDAR_ID
-        )
-
-        var cursor: Cursor? = null
-        try {
-            cursor = context.contentResolver.query(
-                uri,
-                projection,
-                null,
-                null,
-                "${CalendarContract.Instances.BEGIN} ASC"
-            )
-
-            cursor?.let {
-                val titleIdx = it.getColumnIndex(CalendarContract.Instances.TITLE)
-                val beginIdx = it.getColumnIndex(CalendarContract.Instances.BEGIN)
-                val allDayIdx = it.getColumnIndex(CalendarContract.Instances.ALL_DAY)
-                val calendarIdIdx = it.getColumnIndex(CalendarContract.Instances.CALENDAR_ID)
-
-                val dateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-                val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
-
-                while (it.moveToNext()) {
-                    val calendarId = if (calendarIdIdx >= 0) it.getLong(calendarIdIdx) else -1L
-
-                    if (skipCalendarIds.contains(calendarId)) {
-                        continue
-                    }
-
-                    val title = it.getString(titleIdx) ?: "(No title)"
-                    val begin = it.getLong(beginIdx)
-                    val isAllDay = it.getInt(allDayIdx) != 0
-
-                    val eventCal = Calendar.getInstance().apply { timeInMillis = begin }
-                    val dateLabel = if (isAllDay) {
-                        dateFormat.format(eventCal.time)
-                    } else {
-                        "${dateFormat.format(eventCal.time)}, ${timeFormat.format(eventCal.time)}"
-                    }
-
-                    result.add(TaskItem(title, dateLabel, begin))
+        return EventRepository.load(context, startMillis, endCal.timeInMillis)
+            .map { event ->
+                val begin = Date(event.beginMillis)
+                val dateLabel = if (event.isAllDay) {
+                    dateFormat.format(begin)
+                } else {
+                    "${dateFormat.format(begin)}, ${timeFormat.format(begin)}"
                 }
+                TaskItem(event.title, dateLabel, event.beginMillis)
             }
-        } finally {
-            cursor?.close()
-        }
-
-        return result
-    }
-
-    /**
-     * Returns the set of calendar IDs whose events should never be shown:
-     * - Any calendar that's turned OFF (unchecked) in the Calendar app. This
-     *   is read straight from the CalendarContract.Calendars.VISIBLE column,
-     *   so it respects whatever you've toggled there -- e.g. disabling
-     *   "חגי ישראל" (Israel holidays) -- regardless of its display language.
-     * - Any Google-synced holiday calendar, detected via its account name
-     *   pattern ("<lang>.<region>#holiday@group.v.calendar.google.com"),
-     *   which Google uses for every holiday calendar in every locale. This
-     *   catches holiday calendars even if you never explicitly hid them.
-     * - As a fallback, any calendar whose display name contains the word
-     *   "holiday" (covers English-labeled holiday calendars from other
-     *   providers).
-     *
-     * We query CalendarContract.Calendars directly (rather than trusting
-     * columns tacked onto the Instances view) because that's the table
-     * that reliably exposes VISIBLE and ACCOUNT_NAME.
-     */
-    private fun findCalendarIdsToSkip(): Set<Long> {
-        val skipIds = mutableSetOf<Long>()
-
-        val projection = arrayOf(
-            CalendarContract.Calendars._ID,
-            CalendarContract.Calendars.ACCOUNT_NAME,
-            CalendarContract.Calendars.VISIBLE,
-            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME
-        )
-
-        var cursor: Cursor? = null
-        try {
-            cursor = context.contentResolver.query(
-                CalendarContract.Calendars.CONTENT_URI,
-                projection,
-                null,
-                null,
-                null
-            )
-
-            cursor?.let {
-                val idIdx = it.getColumnIndex(CalendarContract.Calendars._ID)
-                val accountNameIdx = it.getColumnIndex(CalendarContract.Calendars.ACCOUNT_NAME)
-                val visibleIdx = it.getColumnIndex(CalendarContract.Calendars.VISIBLE)
-                val nameIdx = it.getColumnIndex(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
-
-                while (it.moveToNext()) {
-                    val id = it.getLong(idIdx)
-                    val accountName = if (accountNameIdx >= 0) it.getString(accountNameIdx) else null
-                    val isVisible = if (visibleIdx >= 0) it.getInt(visibleIdx) != 0 else true
-                    val displayName = if (nameIdx >= 0) it.getString(nameIdx) else null
-
-                    val isHoliday =
-                        accountName?.contains("#holiday@group.v.calendar.google.com", ignoreCase = true) == true ||
-                            displayName?.contains("holiday", ignoreCase = true) == true
-
-                    if (!isVisible || isHoliday) {
-                        skipIds.add(id)
-                    }
-                }
-            }
-        } finally {
-            cursor?.close()
-        }
-
-        return skipIds
+            .toMutableList()
     }
 }

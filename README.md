@@ -13,9 +13,11 @@ built-in Calendar Provider, the same data source the stock Calendar app uses.
 - `TaskWidgetProvider` — the widget itself
 - `CalendarWidgetService` — queries `CalendarContract.Instances` for the next
   30 days of events (up to 15 shown), sorted by start time
-- `MainActivity` — a minimal screen to grant the Calendar permission
-  (Android requires the user to grant this once via the app before the
-  widget can read events)
+- `MainActivity` — grants the Calendar permission (Android requires this
+  once before the widget can read events) and shows a month calendar with
+  each task highlighted in its own color on its days. A day with several
+  tasks is split between them in start-time order; tap a day to list them.
+  Tapping the widget's "Upcoming Tasks" header opens this screen.
 
 ## How to build and install
 
