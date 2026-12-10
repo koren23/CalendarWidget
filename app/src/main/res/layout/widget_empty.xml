@@ -6,6 +6,7 @@
     android:background="@color/widget_background">
 
     <TextView
+        android:id="@+id/empty_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="No upcoming events"

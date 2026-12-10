@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.CalendarContract
 import android.provider.Settings
+import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
@@ -17,11 +18,14 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var batteryButton: Button
+    private lateinit var themeToggleGroup: MaterialButtonToggleGroup
     private lateinit var accountList: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,6 +50,41 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { requestIgnoreBatteryOptimizations() }
         }
 
+        val themeLabel = TextView(this).apply {
+            text = getString(R.string.widget_theme_label)
+            textSize = 16f
+            setPadding(0, 48, 0, 8)
+        }
+
+        themeToggleGroup = MaterialButtonToggleGroup(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isSingleSelection = true
+        }
+        val themeButtonIds = mutableMapOf<Int, WidgetTheme>()
+        WidgetTheme.values().forEach { widgetTheme ->
+            val button = MaterialButton(
+                this,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = widgetTheme.displayName
+                id = View.generateViewId()
+            }
+            themeButtonIds[button.id] = widgetTheme
+            themeToggleGroup.addView(button)
+        }
+        val currentTheme = WidgetPrefs.getTheme(this)
+        themeButtonIds.entries.firstOrNull { it.value == currentTheme }?.let {
+            themeToggleGroup.check(it.key)
+        }
+        themeToggleGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            themeButtonIds[checkedId]?.let { selected ->
+                WidgetPrefs.setTheme(this, selected)
+                TaskWidgetProvider.applyThemeToAllWidgets(this)
+            }
+        }
+
         accountList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 48, 0, 0)
@@ -54,6 +93,8 @@ class MainActivity : AppCompatActivity() {
         root.addView(statusText)
         root.addView(grantButton)
         root.addView(batteryButton)
+        root.addView(themeLabel)
+        root.addView(themeToggleGroup)
         root.addView(accountList)
         setContentView(ScrollView(this).apply { addView(root) })
 
@@ -86,7 +127,7 @@ class MainActivity : AppCompatActivity() {
 
         accountList.addView(TextView(this).apply {
             text = getString(R.string.accounts_title)
-            textSize = 18f
+            textSize = 16f
         })
 
         val accounts = loadGoogleAccounts()

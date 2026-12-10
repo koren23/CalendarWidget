@@ -6,6 +6,7 @@
     <string name="permission_granted">Permission granted! Now add the widget to your home screen: long-press home screen → Widgets → Upcoming Tasks.</string>
     <string name="request_battery_optimization">Allow background refresh (disable battery optimization)</string>
     <string name="battery_optimization_granted">Background refresh allowed</string>
+    <string name="widget_theme_label">Widget Theme</string>
     <string name="accounts_title">Accounts shown in the widget</string>
     <string name="no_accounts">No Google accounts with a synced calendar were found.</string>
 </resources>

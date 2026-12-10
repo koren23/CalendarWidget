@@ -17,6 +17,8 @@ built-in Calendar Provider, the same data source the stock Calendar app uses.
   Google Calendar. A repeating event is listed only once, at its closest date.
 - In the app, check or uncheck each Google account to choose whose events
   the widget lists.
+- Tasks are grouped under Today, Tomorrow, This Week, Next Week and so on, up
+  to 5 years ahead. Pick one of 7 widget themes in the app.
 - `MainActivity` — a minimal screen to grant the Calendar permission
   (Android requires the user to grant this once via the app before the
   widget can read events)

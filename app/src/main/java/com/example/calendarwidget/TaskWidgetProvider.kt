@@ -54,6 +54,20 @@ class TaskWidgetProvider : AppWidgetProvider() {
             context.sendBroadcast(intent)
         }
 
+        // Unlike refreshAllWidgets(), which only re-notifies the list adapter,
+        // this rebuilds each widget's full container RemoteViews so a theme
+        // change (background/title colors) actually takes effect.
+        fun applyThemeToAllWidgets(context: Context) {
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val componentName = android.content.ComponentName(context, TaskWidgetProvider::class.java)
+            val ids = appWidgetManager.getAppWidgetIds(componentName)
+            if (ids.isEmpty()) return
+            for (id in ids) {
+                updateWidget(context, appWidgetManager, id)
+            }
+            appWidgetManager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list_view)
+        }
+
         fun updateWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -64,7 +78,15 @@ class TaskWidgetProvider : AppWidgetProvider() {
             }
             intent.data = android.net.Uri.parse(intent.toUri(Intent.URI_INTENT_SCHEME))
 
+            val theme = WidgetPrefs.getTheme(context)
+
             val views = RemoteViews(context.packageName, R.layout.widget_layout)
+            views.setInt(R.id.widget_root, "setBackgroundColor", theme.background)
+            views.setInt(R.id.widget_title, "setBackgroundColor", theme.headerBg)
+            views.setTextColor(R.id.widget_title, theme.taskText)
+            views.setInt(R.id.widget_list_view, "setBackgroundColor", theme.background)
+            views.setInt(android.R.id.empty, "setBackgroundColor", theme.background)
+            views.setTextColor(R.id.empty_text, theme.taskText)
             views.setRemoteAdapter(R.id.widget_list_view, intent)
             views.setEmptyView(R.id.widget_list_view, android.R.id.empty)
 
