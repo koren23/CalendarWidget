@@ -7,9 +7,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.CalendarContract
 import android.provider.Settings
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -19,6 +22,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var batteryButton: Button
+    private lateinit var accountList: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,10 +46,16 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { requestIgnoreBatteryOptimizations() }
         }
 
+        accountList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 48, 0, 0)
+        }
+
         root.addView(statusText)
         root.addView(grantButton)
         root.addView(batteryButton)
-        setContentView(root)
+        root.addView(accountList)
+        setContentView(ScrollView(this).apply { addView(root) })
 
         WidgetUpdateWorker.enqueuePeriodic(this)
         updateStatusText()
@@ -66,6 +76,53 @@ class MainActivity : AppCompatActivity() {
             TaskWidgetProvider.refreshAllWidgets(this)
         }
         updateBatteryButtonState()
+        updateAccountList()
+    }
+
+    /** A checkbox per Google account, controlling what the widget lists. */
+    private fun updateAccountList() {
+        accountList.removeAllViews()
+        if (!hasCalendarPermission()) return
+
+        accountList.addView(TextView(this).apply {
+            text = getString(R.string.accounts_title)
+            textSize = 18f
+        })
+
+        val accounts = loadGoogleAccounts()
+        if (accounts.isEmpty()) {
+            accountList.addView(TextView(this).apply { text = getString(R.string.no_accounts) })
+            return
+        }
+
+        val hidden = AccountPrefs.hidden(this)
+        accounts.forEach { account ->
+            accountList.addView(CheckBox(this).apply {
+                text = account
+                isChecked = account !in hidden
+                setOnCheckedChangeListener { _, checked ->
+                    AccountPrefs.setShown(context, account, checked)
+                    TaskWidgetProvider.refreshAllWidgets(context)
+                }
+            })
+        }
+    }
+
+    /** Google accounts that have at least one calendar on this device. */
+    private fun loadGoogleAccounts(): List<String> {
+        val accounts = sortedSetOf<String>()
+        contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(CalendarContract.Calendars.ACCOUNT_NAME),
+            "${CalendarContract.Calendars.ACCOUNT_TYPE} = ?",
+            arrayOf("com.google"),
+            null
+        )?.use {
+            while (it.moveToNext()) {
+                it.getString(0)?.let(accounts::add)
+            }
+        }
+        return accounts.toList()
     }
 
     private fun updateBatteryButtonState() {

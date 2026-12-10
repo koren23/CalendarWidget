@@ -15,6 +15,8 @@ built-in Calendar Provider, the same data source the stock Calendar app uses.
   30 days of events (up to 15 shown), sorted by start time
 - Tapping the widget's "Upcoming Tasks" header reloads the list and opens
   Google Calendar. A repeating event is listed only once, at its closest date.
+- In the app, check or uncheck each Google account to choose whose events
+  the widget lists.
 - `MainActivity` — a minimal screen to grant the Calendar permission
   (Android requires the user to grant this once via the app before the
   widget can read events)

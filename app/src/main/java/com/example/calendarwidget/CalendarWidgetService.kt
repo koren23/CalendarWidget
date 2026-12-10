@@ -179,6 +179,7 @@ class CalendarRemoteViewsFactory(private val context: Context) :
      *   pattern ("<lang>.<region>#holiday@group.v.calendar.google.com"),
      *   which Google uses for every holiday calendar in every locale. This
      *   catches holiday calendars even if you never explicitly hid them.
+     * - Any calendar belonging to an account unchecked in the app.
      * - As a fallback, any calendar whose display name contains the word
      *   "holiday" (covers English-labeled holiday calendars from other
      *   providers).
@@ -189,6 +190,7 @@ class CalendarRemoteViewsFactory(private val context: Context) :
      */
     private fun findCalendarIdsToSkip(): Set<Long> {
         val skipIds = mutableSetOf<Long>()
+        val hiddenAccounts = AccountPrefs.hidden(context)
 
         val projection = arrayOf(
             CalendarContract.Calendars._ID,
@@ -223,7 +225,7 @@ class CalendarRemoteViewsFactory(private val context: Context) :
                         accountName?.contains("#holiday@group.v.calendar.google.com", ignoreCase = true) == true ||
                             displayName?.contains("holiday", ignoreCase = true) == true
 
-                    if (!isVisible || isHoliday) {
+                    if (!isVisible || isHoliday || accountName in hiddenAccounts) {
                         skipIds.add(id)
                     }
                 }
