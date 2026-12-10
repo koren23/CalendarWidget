@@ -8,7 +8,9 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class CalendarWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
@@ -99,7 +101,8 @@ class CalendarRemoteViewsFactory(private val context: Context) :
             CalendarContract.Instances.EVENT_ID,
             CalendarContract.Instances.ORIGINAL_ID,
             CalendarContract.Instances.ORIGINAL_SYNC_ID,
-            SYNC_ID_COLUMN
+            SYNC_ID_COLUMN,
+            CalendarContract.Instances.END
         )
 
         var cursor: Cursor? = null
@@ -122,6 +125,7 @@ class CalendarRemoteViewsFactory(private val context: Context) :
                 val originalSyncIdIdx =
                     it.getColumnIndex(CalendarContract.Instances.ORIGINAL_SYNC_ID)
                 val syncIdIdx = it.getColumnIndex(SYNC_ID_COLUMN)
+                val endIdx = it.getColumnIndex(CalendarContract.Instances.END)
 
                 // Repeating events already listed. Rows come sorted by start
                 // time, so the first one seen is the closest occurrence.
@@ -129,6 +133,10 @@ class CalendarRemoteViewsFactory(private val context: Context) :
 
                 val dateFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
                 val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
+                // All-day events are stored as UTC midnights.
+                val allDayFormat = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
 
                 while (it.moveToNext()) {
                     val calendarId = if (calendarIdIdx >= 0) it.getLong(calendarIdIdx) else -1L
@@ -152,11 +160,22 @@ class CalendarRemoteViewsFactory(private val context: Context) :
                     val begin = it.getLong(beginIdx)
                     val isAllDay = it.getInt(allDayIdx) != 0
 
-                    val eventCal = Calendar.getInstance().apply { timeInMillis = begin }
+                    val end = it.getLong(endIdx)
                     val dateLabel = if (isAllDay) {
-                        dateFormat.format(eventCal.time)
+                        // The stored end is the midnight after the last day.
+                        val first = allDayFormat.format(Date(begin))
+                        val last = allDayFormat.format(Date(end - 1))
+                        if (first == last) first else "$first - $last"
                     } else {
-                        "${dateFormat.format(eventCal.time)}, ${timeFormat.format(eventCal.time)}"
+                        val startDay = dateFormat.format(Date(begin))
+                        val endDay = dateFormat.format(Date(end))
+                        val startTime = timeFormat.format(Date(begin))
+                        val endTime = timeFormat.format(Date(end))
+                        when {
+                            begin == end -> "$startDay, $startTime"
+                            startDay == endDay -> "$startDay, $startTime - $endTime"
+                            else -> "$startDay, $startTime - $endDay, $endTime"
+                        }
                     }
 
                     result.add(TaskItem(title, dateLabel, begin))

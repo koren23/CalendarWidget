@@ -3,15 +3,13 @@
     android:id="@+id/item_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:padding="10dp"
-    android:gravity="center_vertical">
+    android:orientation="vertical"
+    android:padding="10dp">
 
     <TextView
         android:id="@+id/item_task_name"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
         android:textColor="@color/task_text"
         android:textSize="14sp"
         android:maxLines="2"
@@ -19,11 +17,11 @@
 
     <TextView
         android:id="@+id/item_task_date"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textColor="@color/date_text"
         android:textSize="12sp"
         android:textStyle="bold"
-        android:layout_marginStart="8dp" />
+        android:layout_marginTop="2dp" />
 
 </LinearLayout>
