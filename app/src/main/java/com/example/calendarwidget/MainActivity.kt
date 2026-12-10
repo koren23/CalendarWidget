@@ -2,18 +2,14 @@ package com.example.calendarwidget
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -22,9 +18,7 @@ import androidx.core.content.ContextCompat
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
-    private lateinit var grantButton: Button
     private lateinit var batteryButton: Button
-    private lateinit var calendarScreen: CalendarScreen
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,14 +26,14 @@ class MainActivity : AppCompatActivity() {
         // Simple programmatic UI so we don't need an extra layout file.
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 96, 24, 48)
+            setPadding(48, 96, 48, 48)
         }
 
         statusText = TextView(this).apply {
             textSize = 16f
         }
 
-        grantButton = Button(this).apply {
+        val grantButton = Button(this).apply {
             text = getString(R.string.grant_permission)
             setOnClickListener { requestCalendarPermission() }
         }
@@ -48,13 +42,10 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { requestIgnoreBatteryOptimizations() }
         }
 
-        calendarScreen = CalendarScreen(this)
-
         root.addView(statusText)
         root.addView(grantButton)
         root.addView(batteryButton)
-        root.addView(calendarScreen)
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(root)
 
         WidgetUpdateWorker.enqueuePeriodic(this)
         updateStatusText()
@@ -74,24 +65,18 @@ class MainActivity : AppCompatActivity() {
         if (hasCalendarPermission()) {
             TaskWidgetProvider.refreshAllWidgets(this)
         }
-        // Once set up, get the setup messages out of the calendar's way.
-        grantButton.visibility = if (hasCalendarPermission()) View.GONE else View.VISIBLE
-        statusText.visibility =
-            if (hasCalendarPermission() && hasWidget()) View.GONE else View.VISIBLE
         updateBatteryButtonState()
-        calendarScreen.reload()
-    }
-
-    private fun hasWidget(): Boolean {
-        val component = ComponentName(this, TaskWidgetProvider::class.java)
-        return AppWidgetManager.getInstance(this).getAppWidgetIds(component).isNotEmpty()
     }
 
     private fun updateBatteryButtonState() {
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         val ignoringOptimizations = powerManager.isIgnoringBatteryOptimizations(packageName)
-        batteryButton.visibility = if (ignoringOptimizations) View.GONE else View.VISIBLE
-        batteryButton.text = getString(R.string.request_battery_optimization)
+        batteryButton.isEnabled = !ignoringOptimizations
+        batteryButton.text = if (ignoringOptimizations) {
+            getString(R.string.battery_optimization_granted)
+        } else {
+            getString(R.string.request_battery_optimization)
+        }
     }
 
     @SuppressLint("BatteryLife")

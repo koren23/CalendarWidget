@@ -68,16 +68,17 @@ class TaskWidgetProvider : AppWidgetProvider() {
             views.setRemoteAdapter(R.id.widget_list_view, intent)
             views.setEmptyView(R.id.widget_list_view, android.R.id.empty)
 
-            // Tapping the header opens the app.
-            val openApp = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
+            // Tapping the header reloads the tasks and opens Google Calendar.
+            // This goes through an activity because Android restricts starting
+            // another app from a broadcast receiver.
             views.setOnClickPendingIntent(
                 R.id.widget_title,
                 android.app.PendingIntent.getActivity(
                     context,
                     1,
-                    openApp,
+                    Intent(context, OpenCalendarActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    },
                     android.app.PendingIntent.FLAG_IMMUTABLE or
                         android.app.PendingIntent.FLAG_UPDATE_CURRENT
                 )
